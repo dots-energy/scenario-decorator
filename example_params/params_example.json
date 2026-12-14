@@ -81,7 +81,8 @@
         "charging_station_identifier_column" : "household",
         "energy_demand_column" : "Energy",
         "unit" : "kWh",
-        "charging_power_column" : "Power"
+        "charging_power_column" : "Power",
+        "use_all_sessions" : false
     },
     "tou_specification" : {
       "profile_file" : "test/input_files/tou_dataset.csv",

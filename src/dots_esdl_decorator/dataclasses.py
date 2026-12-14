@@ -73,6 +73,7 @@ class EvProfileSpecification:
     energy_demand_column : str = ''
     charging_power_column : str = ''
     unit : str = "kWh"
+    use_all_sessions : bool = False
 
 @dataclass_json
 @dataclass

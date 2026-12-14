@@ -79,7 +79,8 @@ Below an overview of all paramters and their description can be found. Some gene
         "min_soc_percentage" : 0.3, // the minimal soc percentage an must always when implementing v2g behaviour
         "max_soc_kwh" : 75, // the maximum soc in kwh of the ev
         "efficiency" : 0.95, // the (dis)charge efficiency of the evs
-        "fraction_ev_v2g" : 0.5 // the fraction of ev charging stations implementing v2g beahviour
+        "fraction_ev_v2g" : 0.5, // the fraction of ev charging stations implementing v2g beahviour,
+        "use_all_sessions" : false // if set to true fraction_ev_v2g is ignored and the amount of evs is equal to the amount of distinct profiles in the dataset
     },
     "ev_profiles" : {
         "profile_file" : "test/input_files/ev_profiles_example.csv", // path to the ev profiles dataset

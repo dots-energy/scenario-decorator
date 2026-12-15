@@ -213,6 +213,23 @@ class EsdlBuilder:
 
             self.energy_system.services.service.append(da_market)
 
+    def add_generic_sh_heating_demand(self, profile_name):
+        temp = self.rng.integers(18,22)
+        comfort_range = 4.0
+        heating_demand = HeatingDemand(type=HeatDemandTypeEnum.from_string('SPACE_HEATING'), minTemperature=float(temp), maxTemperature=float(temp + comfort_range))
+        heat_profile_name = profile_name
+        if heat_profile_name not in self.heat_profiles_mapping:
+            self.heat_profiles_mapping[heat_profile_name] = HeatingProfileMetaData()
+
+        esdl_heat_profile_name = f"{heat_profile_name}{len(self.heat_profiles_mapping[heat_profile_name].ports)}"
+        heating_demand.name = esdl_heat_profile_name
+        in_port = InPort(id=str(uuid.uuid4()), name="In")
+        heating_demand.port.append(in_port)
+        self.heat_profiles_mapping[heat_profile_name].ports.append(in_port)
+        self.heat_profiles_mapping[heat_profile_name].demands.append(heating_demand)
+        self.heat_profiles_mapping[heat_profile_name].added_to_esdl.append(False)
+
+
     def add_heat_profiles(self, heat_profile_specification: HeatProfileSpecification, heating_demand_type: EEnum):
         heat_profile_file = Path(heat_profile_specification.profile_file)
 
@@ -377,21 +394,22 @@ class EsdlBuilder:
 
     def connect_heating_demand_heatpump_to_profile(self, asset_to_connect_to : ConnectableAsset, dhw_profile_name : str) -> HeatingDemand | None:
         heating_demand = None
-        if len(self.heat_profiles_mapping) > 0 and dhw_profile_name in self.heat_profiles_mapping:
-            meta_data = self.heat_profiles_mapping[dhw_profile_name]
-            if not meta_data.added_to_esdl[meta_data.index_to_pick]:
-                self.energy_system.instance[0].area.asset.append(meta_data.demands[meta_data.index_to_pick])
-                meta_data.added_to_esdl[meta_data.index_to_pick] = True
-                heating_demand = meta_data.demands[meta_data.index_to_pick]
+        if not (len(self.heat_profiles_mapping) > 0 and dhw_profile_name in self.heat_profiles_mapping):
+            logging.warning(f"No heat profile found with name: {dhw_profile_name} adding generic profile")
+            self.add_generic_sh_heating_demand(dhw_profile_name)
 
-            connected_to = meta_data.ports[meta_data.index_to_pick]
-            out_port = OutPort(id=str(uuid.uuid4()), connectedTo=[connected_to])
-            connected_to.connectedTo.append(out_port)
-            asset_to_connect_to.port.append(out_port)
-            amount_of_profiles = len(self.heat_profiles_mapping[dhw_profile_name].ports)
-            self.heat_profiles_mapping[dhw_profile_name].index_to_pick = (self.heat_profiles_mapping[dhw_profile_name].index_to_pick + 1) % amount_of_profiles
-        else:
-            logging.warning(f"No heat profile found with name: {dhw_profile_name}")
+        meta_data = self.heat_profiles_mapping[dhw_profile_name]
+        if not meta_data.added_to_esdl[meta_data.index_to_pick]:
+            self.energy_system.instance[0].area.asset.append(meta_data.demands[meta_data.index_to_pick])
+            meta_data.added_to_esdl[meta_data.index_to_pick] = True
+            heating_demand = meta_data.demands[meta_data.index_to_pick]
+
+        connected_to = meta_data.ports[meta_data.index_to_pick]
+        out_port = OutPort(id=str(uuid.uuid4()), connectedTo=[connected_to])
+        connected_to.connectedTo.append(out_port)
+        asset_to_connect_to.port.append(out_port)
+        amount_of_profiles = len(self.heat_profiles_mapping[dhw_profile_name].ports)
+        self.heat_profiles_mapping[dhw_profile_name].index_to_pick = (self.heat_profiles_mapping[dhw_profile_name].index_to_pick + 1) % amount_of_profiles
 
         return heating_demand
 
@@ -444,7 +462,7 @@ class EsdlBuilder:
             houses_indices_hhp = self.rng.choice(house_indices, size=n_hhp, replace=False)
     
             for i in np.concatenate((house_indices_hp, houses_indices_hhp)):
-                house = houses[i]
+                house = houses[int(i)]
                 phase_grids = [asset for asset in house.asset if isinstance(asset, ElectricityNetwork)]
                 dhw_temp_set = 55.0
                 dhw_temp_tap = 15.0 # 10.0 is only in the winter, 20.0 in the summer - >15.0 on average
@@ -473,11 +491,9 @@ class EsdlBuilder:
                         self.connect_heatpump_and_buffer(heat_pump, sh_buffer)
                         house.asset.append(hw_buffer)
                         house.asset.append(sh_buffer)
-    
-                    heat_pump.COP = 3.5
-    
+
                 elif i in houses_indices_hhp:
-    
+
                     heat_pump = HybridHeatPump(name='hhp_' + house.name, id=str(uuid.uuid4()), powerFactor=0.98,
                                                assetType='air_water', heatPumpThermalPower=10000.0,
                                                gasHeaterEfficiency=hybrid_heatpump_specification.gas_heater_efficiency,
@@ -559,35 +575,36 @@ class EsdlBuilder:
 
 
     def add_ev_chargingstation(self, ev_specification : EvSpecification, ev_profile_params : EvProfileSpecification):
-        if ev_specification.fraction_houses_ev > 0.0:
-            houses = [esdl_element for esdl_element in self.energy_system.eAllContents() if isinstance(esdl_element, Building)]
-            n_houses = len(houses)
-            n_ev = round(ev_specification.fraction_houses_ev * n_houses)
-            # Generate random house indices
+        houses = [esdl_element for esdl_element in self.energy_system.eAllContents() if isinstance(esdl_element, Building)]
+        n_houses = len(houses)
+        ev_entities_in_data = []
+        n_ev = round(ev_specification.fraction_houses_ev * n_houses)
+        if ev_profile_params is not None and ev_profile_params.profile_file != '' and Path(ev_profile_params.profile_file).exists():
+            data = pd.read_csv(ev_profile_params.profile_file)
+            data[ev_profile_params.connection_start_date_time_column] = pd.to_datetime(data[ev_profile_params.connection_start_date_time_column], format='ISO8601')
+            data[ev_profile_params.connection_end_date_time_column] = pd.to_datetime(data[ev_profile_params.connection_end_date_time_column], format='ISO8601')
+            charging_stations = data[ev_profile_params.charging_station_identifier_column].unique()
+            n_ev = len(charging_stations) if ev_profile_params.use_all_sessions else n_ev
+            if len(charging_stations) > n_ev:
+                ev_entities_in_data = self.rng.choice(charging_stations, size=n_ev, replace=False)
+            else:
+                ev_entities_in_data = self.rng.choice(charging_stations, size=n_ev)
+
+        # Generate random house indices
+        if n_ev > 0:
             house_indices_ev = self.rng.choice(range(0, n_houses), size=n_ev, replace=False)
             n_v2g = round(n_ev * ev_specification.fraction_ev_v2g)
             house_indices_ev_v2g = self.rng.choice(house_indices_ev, size=n_v2g, replace=False)
-    
-            ev_entities_in_data = []
-            if ev_profile_params is not None and ev_profile_params.profile_file != '' and Path(ev_profile_params.profile_file).exists():
-                data = pd.read_csv(ev_profile_params.profile_file)
-                data[ev_profile_params.connection_start_date_time_column] = pd.to_datetime(data[ev_profile_params.connection_start_date_time_column], format='ISO8601')
-                data[ev_profile_params.connection_end_date_time_column] = pd.to_datetime(data[ev_profile_params.connection_end_date_time_column], format='ISO8601')
-                charging_stations = data[ev_profile_params.charging_station_identifier_column].unique()
-                if len(charging_stations) > n_ev:
-                    ev_entities_in_data = self.rng.choice(charging_stations, size=n_ev, replace=False)
-                else:
-                    ev_entities_in_data = self.rng.choice(charging_stations, size=n_ev)
-    
+
             for i, house_index in enumerate(house_indices_ev):
                 house = houses[house_index]
                 phase_grids = [asset for asset in house.asset if isinstance(asset, ElectricityNetwork)]
-    
+
                 power_range = [3700, 11000]
                 power_w = float(self.rng.choice(power_range))
                 annual_load = self.rng.integers(low=1800000, high=4000000, endpoint=True)
                 powerfactor = 0.95
-    
+
                 mobility_demand = None
                 if len(ev_entities_in_data) > 0:
                     entity = ev_entities_in_data[i]
@@ -595,7 +612,7 @@ class EsdlBuilder:
                     mobility_demand = self.add_ev_profile(entity, data_entity, ev_profile_params)
                     power_w = data_entity[ev_profile_params.charging_power_column].mean() * 1000
                     annual_load = data_entity[ev_profile_params.energy_demand_column].sum()
-    
+
                 ev_specification_dict = asdict(ev_specification) 
                 ev_specification_dict.pop('fraction_houses_ev', None)
                 ev_specification_dict.pop('capacity_kwh_mean', None)
@@ -613,7 +630,7 @@ class EsdlBuilder:
                 else:
                     phase = self.rng.integers(low=0, high=len(phase_grids) - 1, endpoint=True)
                     self.add_producing_asset_to_other_asset(charging_station, phase_grids[phase], house)
-    
+
                 if mobility_demand is not None:
                     self.connect_ev_profile_to_chargingstation(charging_station, mobility_demand)
 

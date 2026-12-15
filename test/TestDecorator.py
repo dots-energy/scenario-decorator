@@ -25,9 +25,12 @@ class Test(unittest.TestCase):
             'outside_temperature_column': 'air_temperature_celcius'
         }
 
-    def get_amount_of_assets_with_type_in_building(self, asset_type):
+    def get_amount_of_assets_with_type_in_building(self, asset_type, esdl_decorator : EsdlBuilder | None = None):
+        if esdl_decorator == None:
+            esdl_decorator = self.esdl_decorator
+
         ret_val = 0
-        for e in self.esdl_decorator.energy_system.instance[0].area.asset:
+        for e in esdl_decorator.energy_system.instance[0].area.asset:
             if isinstance(e, Building):
                 if any(isinstance(a, asset_type) for a in e.asset):
                     ret_val += 1
@@ -100,15 +103,26 @@ class Test(unittest.TestCase):
         self.assertTrue(all(asset.gasHeaterThermalPower == 16000.0 for asset in hybrid_heatpumps))
 
     def test_add_ev_counts_houses(self):
+        test_params = [
+            # fraction_houses_ev,  amount_of_evstations, use_all_sessions
+            (0.5,                  112,                  False),
+            (0.5,                  3,                    True)
+        ]
+        for i in range(len(test_params)):
+            test_param = test_params[i]
+            with self.subTest(i=i, params = test_params[i]):
+                esdl_decorator = EsdlBuilder(self.esdl_test_file_path, None, None, None, None)
+                fraction_houses_ev = test_param[0]
+                test_profiles_file = Path(__file__).parent / "input_files" / "ev_profiles_example.csv"
+                use_all_sessions = test_param[2]
+                ev_specification = EvProfileSpecification(test_profiles_file, "ConnectionStartDateTime", "ConnectionEndDateTime", "household", "Energy", "Power", use_all_sessions=use_all_sessions)
 
-        fraction_houses_ev = 0.5
+                esdl_decorator.add_ev_chargingstation(EvSpecification(fraction_houses_ev), ev_specification)
 
-        self.esdl_decorator.add_ev_chargingstation(EvSpecification(fraction_houses_ev), None)
+                houses_with_ev = self.get_amount_of_assets_with_type_in_building(EVChargingStation, esdl_decorator)
 
-        houses_with_ev = self.get_amount_of_assets_with_type_in_building(EVChargingStation)
-
-        expected_ev = round(fraction_houses_ev * self.n_buildings)
-        self.assertEqual(houses_with_ev, expected_ev)
+                expected_ev = test_param[1]
+                self.assertEqual(houses_with_ev, expected_ev)
 
     def test_add_ev_v2g_counts(self):
         fraction_houses_ev = 0.5
@@ -213,9 +227,9 @@ class Test(unittest.TestCase):
 
     def test_add_ev_profiles(self):
         test_params = [
-            # harmonize year,  household,       amount-of_sessions
-            (None,            'Household0001', 134),
-            (2055,            'Household0001', 131)
+            # harmonize year,  household,      amount-of_sessions,  use_all_sessions
+            (None,            'Household0001', 134,                 False),
+            (2055,            'Household0001', 131,                 False)
         ]
         for i in range(len(test_params)):
             test_param = test_params[i]

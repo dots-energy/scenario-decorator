@@ -24,8 +24,8 @@ class HeatingProfileMetaData(ProfileMetaData):
 @dataclass
 class PvSpecification:
     fraction_houses_pv : float = 0.0
-    surface_area_min : int = 6
-    surface_area_max : int = 16
+    power_kw_mean : int = 7
+    power_kw_std : int = 1
 
 @dataclass_json
 @dataclass

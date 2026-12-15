@@ -354,7 +354,7 @@ class EsdlBuilder:
 
         for i in house_indices_pv:
             house = houses[i]
-            surface_area = self.rng.integers(low=pv_specification.surface_area_min, high=pv_specification.surface_area_max, endpoint=True)  # 1 panel 1mx1.60m, 4-10 panels
+            # power_w = surface_area * 1000 * panel_efficiency
             orientation = self.rng.choice([45, 90, 135, 180, 225, 270, 315]) 
             orientation_angle_mapping = {
                 45 : self.rng.integers(low=15, high=30, endpoint=True), # northeast
@@ -366,9 +366,10 @@ class EsdlBuilder:
                 315 : self.rng.integers(low=15, high=30, endpoint=True), # northwest
             }
             panel_efficiency = 0.2
-            power_w = surface_area * 1000 * panel_efficiency
+            power_w = self.rng.normal(pv_specification.power_kw_mean, pv_specification.power_kw_std) * 1000
+            surface_area = power_w / (1000 * panel_efficiency)
             pv_installation = PVInstallation(name='pv_' + house.name, id=str(uuid.uuid4()), power=float(power_w), angle=int(orientation_angle_mapping[orientation]),
-                                             orientation=int(orientation), powerFactor=1.0, surfaceArea=int(surface_area), panelEfficiency=0.2) # ISIE
+                                             orientation=int(orientation), powerFactor=1.0, surfaceArea=int(surface_area), panelEfficiency=panel_efficiency)
             if house.geometry is not None and isinstance(house, Point):
                 pv_installation.geometry = Point(lon=house.geometry.lon, lat=house.geometry.lat)
             elif self.weather_data_lon is not None and self.weather_data_lat is not None:

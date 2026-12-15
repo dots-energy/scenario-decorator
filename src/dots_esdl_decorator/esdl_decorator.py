@@ -354,7 +354,6 @@ class EsdlBuilder:
 
         for i in house_indices_pv:
             house = houses[i]
-            # power_w = surface_area * 1000 * panel_efficiency
             orientation = self.rng.choice([45, 90, 135, 180, 225, 270, 315]) 
             orientation_angle_mapping = {
                 45 : self.rng.integers(low=15, high=30, endpoint=True), # northeast
@@ -366,7 +365,7 @@ class EsdlBuilder:
                 315 : self.rng.integers(low=15, high=30, endpoint=True), # northwest
             }
             panel_efficiency = 0.2
-            power_w = self.rng.normal(pv_specification.power_kw_mean, pv_specification.power_kw_std) * 1000
+            power_w = int(self.rng.normal(pv_specification.power_kw_mean, pv_specification.power_kw_std) * 1000)
             surface_area = power_w / (1000 * panel_efficiency)
             pv_installation = PVInstallation(name='pv_' + house.name, id=str(uuid.uuid4()), power=float(power_w), angle=int(orientation_angle_mapping[orientation]),
                                              orientation=int(orientation), powerFactor=1.0, surfaceArea=int(surface_area), panelEfficiency=panel_efficiency)

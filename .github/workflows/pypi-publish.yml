@@ -1,7 +1,6 @@
 name: Publish Python 🐍 distribution 📦 to PyPI or TestPyPI
 
 on:
-  push:
   pull_request:
     branches:
       - main

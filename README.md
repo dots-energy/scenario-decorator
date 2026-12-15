@@ -10,8 +10,8 @@ Below an overview of all paramters and their description can be found. Some gene
 {
     "pv_specification" : {
         "fraction_houses_pv" : 0.28, // fraction of houses that have rooftop pv
-        "surface_area_min" : 6, // the minimum surface area of the installed rooftop pv
-        "surface_area_max" : 16 // the maximum surface area of the installed rooftop pv
+        "power_kw_mean" : 7, // the mean of the normal distribution the power values of the rooftop are generated from
+        "power_kw_std" : 1 // the standard deviation of the above normal distribution
     },
     "battery_specification" : {
         "fraction_houses_pv_battery" : 0.06, // fraction of houses with rooftop pv that have a battery
@@ -272,7 +272,7 @@ Asset parameters are in the parameter json as well. Per asset certain assumption
 
 ### PV
 The PV installations are generated with a surface area, efficiency, angle, orientation and power values. 
-The surface area is sampled from a uniform distribution in range specified by `surface_area_min` and `surface_area_max`. 
+The surface area is calculated from the power values which are drawn from a normal distribution with mean `power_kw_mean` and standard deviation `power_kw_std`. 
 The orientation value is an angle value in degrees sampled from a discrete uniform distribution with possible values being: `[45, 90, 135, 180, 225, 270, 315]`.
 The angle values depend on the orientation value and are also sampled from a discrete uniform distribution. The angles are chosen based on the maximum efficiency associated with the orientation. The angle ranges per orientation are coming from [this source](https://www.milieucentraal.nl/energie-besparen/zonnepanelen/zonnepanelen-hoe-geschikt-is-je-dak/), which gives efficiency values given an orientation and an angle for solar panels in the Netherlands. The power rating is calculated according to the stardard test conditions for PV panels as described [here](https://www.heavengreenenergy.com/glossary/standard-test-conditions).
 

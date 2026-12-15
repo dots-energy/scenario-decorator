@@ -65,12 +65,14 @@ class Test(unittest.TestCase):
 
         self.esdl_decorator.add_pvs_and_batteries_to_houses(pv_specification, battery_specification)
 
-        houses_with_pv = self.get_amount_of_assets_with_type_in_building(PVInstallation)
+        pv_installations_added : list[PVInstallation] = self.get_all_assets_of_type_in_building(PVInstallation)
         houses_with_battery = self.get_amount_of_assets_with_type_in_building(Battery)
 
         expected_pv = round(pv_specification.fraction_houses_pv * self.n_buildings)
         expected_batt = round(battery_specification.fraction_houses_pv_battery * expected_pv)
-        self.assertEqual(houses_with_pv, expected_pv)
+        self.assertEqual(len(pv_installations_added), expected_pv)
+        for pv_installation in pv_installations_added:
+            self.assertEqual(pv_installation.surfaceArea, int(pv_installation.power / (pv_installation.panelEfficiency * 1000)))
         self.assertEqual(houses_with_battery, expected_batt)
 
     def test_add_hp_counts_houses(self):

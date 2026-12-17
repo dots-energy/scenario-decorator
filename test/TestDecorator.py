@@ -5,9 +5,9 @@ import pandas as pd
 import unittest
 from unittest.mock import patch
 
-from esdl import Battery, Building, BuildingStructureInformation, EVChargingStation, ElectricityDemand, HeatDemandTypeEnum, HeatPump, HybridHeatPump, Measure, PVInstallation, TimeSeriesProfile
+from esdl import Battery, Building, BuildingStructureInformation, EConnection, EVChargingStation, ElectricityDemand, HeatDemandTypeEnum, HeatPump, HybridHeatPump, Measure, PVInstallation, TimeSeriesProfile
 
-from dots_esdl_decorator.dataclasses import BaseLoadProfileSpecification, BatterySpecification, BuildingIsolationSpecification, EvProfileSpecification, EvSpecification, HeatProfileSpecification, HybridHeatpumpSpecification, PvSpecification, TouSpecification, WeatherDataSpecification
+from dots_esdl_decorator.dataclasses import BaseLoadProfileSpecification, BatterySpecification, BuildingIsolationSpecification, EConnectionSpecification, EvProfileSpecification, EvSpecification, HeatProfileSpecification, HybridHeatpumpSpecification, PvSpecification, TouSpecification, WeatherDataSpecification
 from dots_esdl_decorator.esdl_decorator import EsdlBuilder, parse_isolation_parameters
 
 class Test(unittest.TestCase):
@@ -74,6 +74,22 @@ class Test(unittest.TestCase):
         for pv_installation in pv_installations_added:
             self.assertEqual(pv_installation.surfaceArea, int(pv_installation.power / (pv_installation.panelEfficiency * 1000)))
         self.assertEqual(houses_with_battery, expected_batt)
+
+    def test_add_dynamic_contract_hems(self):
+        e_connection_specification = EConnectionSpecification(0.5, 0.07, 0.07, 0.9)
+
+        self.esdl_decorator.add_econnection_information(e_connection_specification)
+
+        e_connections : list[EConnection] = self.get_all_assets_of_type_in_building(EConnection)
+
+        expected_econnections_dynamic = round(0.5 * len(e_connections))
+        expected_econnections_hems = round(0.9 * expected_econnections_dynamic)
+
+        n_e_connections_dynamic = len([con for con in e_connections if json.loads(con.description)["energy_contract"] == "dynamic_contract"])
+        n_e_connections_ems = len([con for con in e_connections if json.loads(con.description)["energy_contract"] == "dynamic_contract" and json.loads(con.description)["got_ems"] == True])
+
+        self.assertEqual(expected_econnections_dynamic, n_e_connections_dynamic)
+        self.assertEqual(expected_econnections_hems, n_e_connections_ems)
 
     def test_add_hp_counts_houses(self):
 

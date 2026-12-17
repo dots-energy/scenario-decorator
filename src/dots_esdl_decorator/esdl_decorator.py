@@ -532,6 +532,8 @@ class EsdlBuilder:
             prop_dict['price'] = econnection_spec.static_price_contract
         if counter_ems in house_indices_ems:
             prop_dict['got_ems'] = True
+        else:
+            prop_dict['got_ems'] = False
         return json.dumps(prop_dict)
 
     def _define_econnection_description_min(self, counter_ems : int, house_indices_dyn : np.ndarray) -> str:
@@ -548,9 +550,9 @@ class EsdlBuilder:
                   isinstance(esdl_element, Building)]
         n_houses = len(houses)
         n_dyn = round(econnection_spec.fraction_houses_dyn * n_houses)
-        n_ems = round(econnection_spec.fraction_houses_ems * n_houses)
+        n_ems = round(econnection_spec.fraction_houses_ems * n_dyn)
         house_indices_dyn = self.rng.choice(range(0, n_houses), size=n_dyn, replace=False)
-        house_indices_ems = self.rng.choice(range(0, n_houses), size=n_ems, replace=False)
+        house_indices_ems = self.rng.choice(house_indices_dyn, size=n_ems, replace=False)
 
         full_description = econnection_spec.static_price_contract > 0 and econnection_spec.flat_rate_dyn > 0 and econnection_spec.fraction_houses_ems > 0
     

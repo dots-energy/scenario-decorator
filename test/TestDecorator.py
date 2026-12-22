@@ -76,20 +76,26 @@ class Test(unittest.TestCase):
         self.assertEqual(houses_with_battery, expected_batt)
 
     def test_add_dynamic_contract_hems(self):
-        e_connection_specification = EConnectionSpecification(0.5, 0.07, 0.07, 0.9)
+        e_connection_specification = EConnectionSpecification(0.5, 0.07, 0.07, 0.9, 17, 0.2)
 
         self.esdl_decorator.add_econnection_information(e_connection_specification)
 
         e_connections : list[EConnection] = self.get_all_assets_of_type_in_building(EConnection)
+        for e_conn in e_connections:
+            self.assertEqual(e_conn.capacity, float(17000))
 
         expected_econnections_dynamic = round(0.5 * len(e_connections))
-        expected_econnections_hems = round(0.9 * expected_econnections_dynamic)
+        expected_econnections_stc = round(0.5 * len(e_connections))
+        expected_econnections_hems_dyn = round(0.9 * expected_econnections_dynamic)
+        expected_econnections_hems_stc = round(0.2 * expected_econnections_stc)
 
         n_e_connections_dynamic = len([con for con in e_connections if json.loads(con.description)["energy_contract"] == "dynamic_contract"])
-        n_e_connections_ems = len([con for con in e_connections if json.loads(con.description)["energy_contract"] == "dynamic_contract" and json.loads(con.description)["got_ems"] == True])
+        n_e_connections_ems_dyn = len([con for con in e_connections if json.loads(con.description)["energy_contract"] == "dynamic_contract" and json.loads(con.description)["got_ems"] == True])
+        n_e_connections_ems_stc = len([con for con in e_connections if json.loads(con.description)["energy_contract"] == "fixed_contract" and json.loads(con.description)["got_ems"] == True])
 
         self.assertEqual(expected_econnections_dynamic, n_e_connections_dynamic)
-        self.assertEqual(expected_econnections_hems, n_e_connections_ems)
+        self.assertEqual(expected_econnections_hems_dyn, n_e_connections_ems_dyn)
+        self.assertEqual(expected_econnections_hems_stc, n_e_connections_ems_stc)
 
     def test_add_hp_counts_houses(self):
 

@@ -41,7 +41,9 @@ class EConnectionSpecification:
     fraction_houses_dyn : float = 0.0
     flat_rate_dyn : float = 0.0
     static_price_contract : float = 0.0
-    fraction_houses_ems : float = 0.0
+    fraction_houses_ems_dyn : float = 0.0
+    connection_capacity_kw : float = 0.0
+    fraction_houses_ems_fix : float = 0.0
 
 @dataclass_json
 @dataclass

@@ -33,9 +33,12 @@ Below an overview of all paramters and their description can be found. Some gene
         "fraction_houses_dyn" : 0.5, // fraction of houses with a dynamic energy contract
         "flat_rate_dyn" : 0.35, // flat rate for a dynamic contract typically the energy tax per kwh
         "static_price_contract" :  0.08, // the static price when having a fixed energy contract
-        "fraction_houses_ems" : 0.5 // fraction of houses with a dynamic contract that also have a energy management system (ems)
+        "fraction_houses_ems_dyn" : 0.5, // fraction of houses with a dynamic contract that also have a energy management system (ems)
+        "connection_capacity_kw" : 17, // static capacity of the connection in watts
+        "fraction_houses_ems_fix" : 0.5 // fraction of houses with a fixed contract that also have a energy management system (ems)
     },
     "gass_price_eur_m3" : 1.0, // the assumed global gass price per m3
+    "vat_rate_percentage" : 21, // vat rate percentage
     "defalut_lon" : 51.532534, // default longitude for the location of rooftop pv
     "defalut_lat" : 3.882267, // default latitude for the location of rooftop pv
     "weather_data" : {

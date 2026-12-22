@@ -550,11 +550,16 @@ class EsdlBuilder:
                   isinstance(esdl_element, Building)]
         n_houses = len(houses)
         n_dyn = round(econnection_spec.fraction_houses_dyn * n_houses)
-        n_ems = round(econnection_spec.fraction_houses_ems * n_dyn)
+        n_stc = n_houses - n_dyn
+        n_ems_dyn = round(econnection_spec.fraction_houses_ems_dyn * n_dyn)
+        n_ems_stc = round(econnection_spec.fraction_houses_ems_fix * n_stc)
         house_indices_dyn = self.rng.choice(range(0, n_houses), size=n_dyn, replace=False)
-        house_indices_ems = self.rng.choice(house_indices_dyn, size=n_ems, replace=False)
+        house_indices_stc = np.setdiff1d(np.arange(n_houses), house_indices_dyn)
+        house_indices_ems_dyn = self.rng.choice(house_indices_dyn, size=n_ems_dyn, replace=False)
+        house_indices_ems_stc = self.rng.choice(house_indices_stc, size=n_ems_stc, replace=False)
+        house_indices_ems = np.concatenate([house_indices_ems_dyn, house_indices_ems_stc])
 
-        full_description = econnection_spec.static_price_contract > 0 and econnection_spec.flat_rate_dyn > 0 and econnection_spec.fraction_houses_ems > 0
+        full_description = econnection_spec.static_price_contract > 0 and econnection_spec.flat_rate_dyn > 0 and econnection_spec.fraction_houses_ems_dyn > 0
     
         econnections : list[EConnection] = [esdl_element for esdl_element in self.energy_system.eAllContents() if
                         isinstance(esdl_element, EConnection)]
@@ -565,6 +570,8 @@ class EsdlBuilder:
                 econnection.description = self._define_econnection_description_full(econnection_spec, counter_ems, house_indices_dyn, house_indices_ems)
             else:
                 econnection.description = self._define_econnection_description_min(counter_ems, house_indices_dyn)
+
+            econnection.capacity = float(econnection_spec.connection_capacity_kw * 1000) if econnection_spec.connection_capacity_kw > 0 else econnection.capacity
             counter_ems += 1
 
 
@@ -689,6 +696,12 @@ class EsdlBuilder:
         congestion_measure.description = str(congestion_management_active)
         self.energy_system.measures.measure.append(congestion_measure)
 
+    def add_tax_rate_measure(self, vat_rate_percentage : float):
+        if vat_rate_percentage > 0.0:
+            vat_rate_measure = Measure(name="vat_rate_percentage", id=str(uuid.uuid4()))
+            vat_rate_measure.description = str(vat_rate_percentage)
+            self.energy_system.measures.measure.append(vat_rate_measure)
+
 
     def save_esdl(self, output_path: str | None = None):
         esh = EnergySystemHandler(energy_system=self.energy_system)
@@ -756,7 +769,7 @@ def parse_market_data(params : dict, esdl_decorator : EsdlBuilder):
         price_column = da_market_data.get('price_column', 'Day-ahead Price [EUR/MWh]')
         price_unit = da_market_data.get('price_unit', 'EUR/MWh')
 
-    gass_price = params.get('gass_price_eur_m3', 0.0)
+    gass_price = float(params.get('gass_price_eur_m3', 0.0))
     esdl_decorator.add_market_data(path_market_data_file, price_column, price_unit, gass_price)
 
 
@@ -842,6 +855,8 @@ def main() -> int:
 
     congestion_management_active = params.get('congestion_management_active', False)
     esdl_decorator.add_congestion_measure(congestion_management_active)
+    vat_rate_percentage = float(params.get('vat_rate_percentage', 0.0))
+    esdl_decorator.add_tax_rate_measure(vat_rate_percentage)
 
     dhw_profile_names = []
     if "dhw_profiles" in params:

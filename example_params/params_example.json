@@ -30,13 +30,16 @@
         "gass_thermal_power_std" : 0.0
     },
     "gass_price_eur_m3" : 1.0,
+    "vat_rate_percentage" : 21,
     "defalut_lon" : 51.532534,
     "defalut_lat" : 3.882267,
     "econnection_specification" : {
         "fraction_houses_dyn" : 0.5,
         "flat_rate_dyn" : 0.35,
         "static_price_contract" :  0.08,
-        "fraction_houses_ems" : 0.5
+        "fraction_houses_ems_dyn" : 0.5,
+        "connection_capacity_kw" : 17,
+        "fraction_houses_ems_fix" : 0.5
     },
     "weather_data" : {
         "path": "test/input_files/weather-data.csv",
